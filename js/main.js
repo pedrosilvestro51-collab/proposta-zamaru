@@ -445,7 +445,7 @@
     lenis = new Lenis({ lerp: 0.1 });
     lenis.on('scroll', ScrollTrigger.update);
     gsap.ticker.add(t => lenis.raf(t * 1000));
-    gsap.ticker.lagSmoothing(0);
+    // lagSmoothing(0) só depois da abertura: se o 3D travar a tela ao carregar, a abertura espera em vez de pular
     lenis.stop();
   }
 
@@ -509,25 +509,74 @@
     if (Z) Z.heroEntrar();
   }
 
-  /* Tela de carregamento: o logo da casa se desenha enquanto o contador vai a 100 */
+  /* Tela de carregamento: o primeiro bolo do dia se monta camada por camada,
+     o café fumega ao lado e o logo da casa se escreve enquanto o contador vai a 100 */
+  const vapores = [];
+  function soltaVapor(cena) {
+    gsap.set($('.pc-vapor', cena), { opacity: 1 });
+    $$('.pc-vapor path', cena).forEach((p, i) => {
+      const L = p.getTotalLength(), seg = L * .5;
+      gsap.set(p, { strokeDasharray: `${seg} ${L * 1.2}`, strokeDashoffset: seg });
+      vapores.push(gsap.to(p, { strokeDashoffset: -L, duration: 2.1 + i * .25, ease: 'none', repeat: -1, delay: i * .55 }));
+    });
+  }
+
+  function montaAbertura(desenhaLogo) {
+    const cena = $('#preCena'), tl = gsap.timeline();
+    if (!cena) return tl.add(desenhaLogo(1.7));
+    const camadas = $$('.pc-camada', cena), cob = $('.pc-cobertura', cena);
+    gsap.set([...camadas, cob], { transformOrigin: '50% 100%' });
+    // cada camada cai no lugar e amassa um pouco ao assentar
+    const cai = (el, t, alto, aperto) => {
+      tl.fromTo(el, { y: -alto }, { y: 0, duration: .34, ease: 'power2.in' }, t)
+        .fromTo(el, { opacity: 0 }, { opacity: 1, duration: .12, ease: 'none' }, t)
+        .fromTo(el, { scaleY: aperto, scaleX: 1 + (1 - aperto) * .35 },
+          { scaleY: 1, scaleX: 1, duration: .62, ease: 'elastic.out(1, .42)', immediateRender: false }, t + .34);
+    };
+    tl.fromTo($('.pc-mesa', cena), { opacity: 0 }, { opacity: 1, duration: .6, ease: 'power1.out' }, 0)
+      .fromTo($('.pc-prato', cena), { y: 18, opacity: 0 }, { y: 0, opacity: 1, duration: .7, ease: 'expo.out' }, .05)
+      .fromTo($('.pc-xicara', cena), { y: 14, opacity: 0 }, { y: 0, opacity: 1, duration: .7, ease: 'expo.out' }, .18);
+    camadas.forEach((el, i) => cai(el, .32 + i * .17, 130 + i * 8, .84));
+    const tCob = .32 + camadas.length * .17 + .02;
+    cai(cob, tCob, 110, .9);
+    tl.fromTo($$('.pc-conf > g', cena), { scale: 0, opacity: 0 },
+      { scale: 1, opacity: 1, duration: .5, ease: 'back.out(2.4)', stagger: .04, transformOrigin: '50% 100%' }, tCob + .3)
+      .fromTo($$('.pc-grao > g', cena), { y: -30, opacity: 0 },
+        { y: 0, opacity: 1, duration: .55, ease: 'bounce.out', stagger: .08 }, tCob + .5)
+      .call(() => soltaVapor(cena), null, .75)
+      .add(desenhaLogo(1.1), tCob + .1);
+    return tl;
+  }
+
   (async () => {
     const pre = $('#pre'), num = $('#preNum'), barra = $('#preBarra');
-    const visto = sessionStorage.getItem('zamaru-visto');
+    let visto = null;
+    try { visto = sessionStorage.getItem('zamaru-visto'); } catch (e) { /* armazenamento bloqueado */ }
     const desenhaPre = tracoLogo($('#preLogo'));
+    gsap.set('#preLogo', { opacity: 1 });
+    const abre = montaAbertura(desenhaPre);
+    if (visto) abre.timeScale(2.2);
+    // um toque na tela acelera a abertura
+    pre.addEventListener('pointerdown', () => abre.timeScale(5), { once: true });
     const c = { v: 0 };
     const pinta = () => { num.textContent = String(Math.round(c.v)).padStart(3, '0'); barra.style.transform = `scaleX(${c.v / 100})`; };
-    const traco = desenhaPre(visto ? .7 : 1.7);
-    gsap.to(c, { v: 86, duration: visto ? .6 : 1.8, ease: 'power2.out', onUpdate: pinta });
+    gsap.to(c, { v: 86, duration: abre.duration() / abre.timeScale() * .9, ease: 'power1.out', onUpdate: pinta });
     await Promise.all([
       Promise.race([Z ? Z.pronto : null, espera(4200)]),
       Promise.race([document.fonts ? document.fonts.ready : null, espera(2500)]),
-      Promise.race([new Promise(r => traco.eventCallback('onComplete', r)), espera(3200)])
+      Promise.race([new Promise(r => abre.eventCallback('onComplete', r)), espera(4600)])
     ]);
-    await new Promise(r => gsap.to(c, { v: 100, duration: .35, ease: 'power1.inOut', onUpdate: pinta, onComplete: r }));
+    await new Promise(r => gsap.to(c, { v: 100, duration: .35, ease: 'power1.inOut', overwrite: true, onUpdate: pinta, onComplete: r }));
     try { sessionStorage.setItem('zamaru-visto', '1'); } catch (e) { /* modo privado */ }
+    // a cortina sobe e o conteúdo dela fica um pouco para trás
+    gsap.to('#preIn', { yPercent: 38, opacity: .3, duration: 1.05, ease: 'expo.inOut' });
     gsap.to(pre, {
       yPercent: -100, duration: 1.05, ease: 'expo.inOut',
-      onComplete: () => { html.classList.remove('carregando'); gsap.set(pre, { clearProps: 'all' }); lenis && lenis.start(); ScrollTrigger.refresh(); }
+      onComplete: () => {
+        vapores.forEach(t => t.kill());
+        if (lenis) gsap.ticker.lagSmoothing(0);
+        html.classList.remove('carregando'); gsap.set(pre, { clearProps: 'all' }); lenis && lenis.start(); ScrollTrigger.refresh();
+      }
     });
     gsap.delayedCall(.45, entradaHero);
   })();

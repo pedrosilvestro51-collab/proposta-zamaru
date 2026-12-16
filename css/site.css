@@ -117,11 +117,16 @@ use{fill:currentColor}
 .menu-aberto .abre-menu span:nth-child(1){transform:translateY(4px) rotate(45deg)}
 .menu-aberto .abre-menu span:nth-child(2){transform:translateY(-4px) rotate(-45deg)}
 
-/* tela de carregamento: o logo se escreve */
+/* tela de carregamento: o primeiro bolo do dia se monta camada por camada, o café fumega e o logo se escreve */
 .pre{display:none}
-.carregando .pre{position:fixed;inset:0;z-index:200;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:28px;background:var(--cacau);color:var(--areia);animation:preSome .01s 6.5s forwards}
+.carregando .pre{position:fixed;inset:0;z-index:200;display:flex;justify-content:center;align-items:center;overflow:hidden;background:radial-gradient(62% 48% at 50% 40%,rgba(192,138,82,.15),transparent 72%),var(--cacau);color:var(--areia);animation:preSome .01s 7.5s forwards}
 @keyframes preSome{to{visibility:hidden;opacity:0}}
-.pre-logo{width:min(440px,72vw);height:auto;overflow:visible;fill:currentColor}
+.pre-in{display:flex;flex-direction:column;align-items:center;gap:clamp(14px,3svh,26px)}
+.pre-cena{display:block;width:min(540px,86vw,80svh);height:auto;overflow:visible}
+.carregando .pc-mesa,.carregando .pc-prato,.carregando .pc-xicara,.carregando .pc-camada,.carregando .pc-cobertura,.carregando .pc-vapor,.carregando .pre-logo{opacity:0}
+.carregando .pc-conf>g{opacity:0}
+.carregando .pc-grao>g{opacity:0}
+.pre-logo{width:min(300px,62vw,46svh);height:auto;overflow:visible;fill:currentColor}
 .pre-baixo{display:flex;align-items:center;gap:14px}
 .pre-barra{width:min(220px,46vw);height:1px;background:rgba(244,238,227,.15);overflow:hidden}
 .pre-barra i{display:block;height:100%;background:var(--caramelo);transform-origin:left;transform:scaleX(0)}
